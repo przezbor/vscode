@@ -1,7 +1,11 @@
-# Generates the VSTerm application icon set (PNG + multi-size ICO) in resources/win32.
-# Design: dark rounded square with a blue prompt chevron and a light underscore (same motif as the titlebar icon).
+# Generates the Terminal application icon set (PNG + multi-size ICO) in resources/win32
+# from the Windows Terminal icon used in the title bar (256x256 PNG).
+# If Windows Terminal is installed, its per-size targetsize art is embedded as-is in the ICO;
+# otherwise (or for sizes it does not ship) the 256px source is scaled with high-quality bicubic.
 param(
-	[string]$OutDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'resources\win32')
+	[string]$SourcePng = (Join-Path (Split-Path -Parent $PSScriptRoot) 'src\vs\workbench\contrib\vsterm\browser\media\terminal-icon.png'),
+	[string]$OutDir = (Join-Path (Split-Path -Parent $PSScriptRoot) 'resources\win32'),
+	[string]$FrameSourceDir = ''
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -12,62 +16,39 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 
-public static class VSTermIcons {
-	private static GraphicsPath RoundRect(RectangleF r, float radius) {
-		var p = new GraphicsPath();
-		float d = radius * 2f;
-		p.AddArc(r.X, r.Y, d, d, 180, 90);
-		p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-		p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-		p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-		p.CloseFigure();
-		return p;
+public static class TerminalIcons {
+	private static Bitmap ToArgb(Bitmap source) {
+		if (source.PixelFormat == PixelFormat.Format32bppArgb) {
+			return new Bitmap(source);
+		}
+		var copy = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb);
+		using (var g = Graphics.FromImage(copy)) {
+			g.CompositingMode = CompositingMode.SourceCopy;
+			g.DrawImage(source, new Rectangle(0, 0, source.Width, source.Height));
+		}
+		return copy;
 	}
 
-	private static Pen RoundPen(Color c, float w) {
-		var p = new Pen(c, w);
-		p.StartCap = LineCap.Round;
-		p.EndCap = LineCap.Round;
-		p.LineJoin = LineJoin.Round;
-		return p;
-	}
-
-	public static Bitmap Render(int size) {
+	private static Bitmap Resize(Bitmap source, int size) {
+		if (source.Width == size && source.Height == size) {
+			return ToArgb(source);
+		}
 		var bmp = new Bitmap(size, size, PixelFormat.Format32bppArgb);
 		using (var g = Graphics.FromImage(bmp)) {
-			g.SmoothingMode = SmoothingMode.AntiAlias;
+			g.CompositingMode = CompositingMode.SourceCopy;
+			g.CompositingQuality = CompositingQuality.HighQuality;
+			g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+			g.SmoothingMode = SmoothingMode.HighQuality;
 			g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-			g.Clear(Color.Transparent);
-			float s = size / 32f;
-			// Background plate (inset a little so the icon is not clipped when rendered on any background)
-			var rect = new RectangleF(2f * s, 2f * s, 28f * s, 28f * s);
-			using (var path = RoundRect(rect, 6.5f * s))
-			using (var brush = new LinearGradientBrush(rect, Color.FromArgb(255, 32, 44, 62), Color.FromArgb(255, 10, 14, 20), 90f)) {
-				g.FillPath(brush, path);
-				using (var border = new Pen(Color.FromArgb(255, 59, 130, 246), Math.Max(1f, 1.6f * s))) {
-					g.DrawPath(border, path);
-				}
-			}
-			// Prompt chevron ">"
-			using (var p = RoundPen(Color.FromArgb(255, 88, 166, 255), 3.1f * s)) {
-				g.DrawLines(p, new[] { new PointF(9.5f * s, 10.5f * s), new PointF(15.5f * s, 16f * s), new PointF(9.5f * s, 21.5f * s) });
-			}
-			// Underscore cursor "_"
-			using (var p = RoundPen(Color.FromArgb(255, 230, 237, 243), 3.1f * s)) {
-				g.DrawLine(p, 18.6f * s, 21.5f * s, 24.6f * s, 21.5f * s);
+			using (var attributes = new ImageAttributes()) {
+				attributes.SetWrapMode(WrapMode.TileFlipXY);
+				g.DrawImage(source, new Rectangle(0, 0, size, size), 0, 0, source.Width, source.Height, GraphicsUnit.Pixel, attributes);
 			}
 		}
 		return bmp;
 	}
 
-	public static void SavePng(string path, int size) {
-		using (var bmp = Render(size)) {
-			bmp.Save(path, ImageFormat.Png);
-		}
-	}
-
-	public static byte[] PngBytes(int size) {
-		using (var bmp = Render(size))
+	private static byte[] PngBytes(Bitmap bmp) {
 		using (var ms = new MemoryStream()) {
 			bmp.Save(ms, ImageFormat.Png);
 			return ms.ToArray();
@@ -75,57 +56,86 @@ public static class VSTermIcons {
 	}
 
 	// Classic 32bpp DIB icon entry (BITMAPINFOHEADER + bottom-up BGRA XOR bitmap + empty AND mask).
-	// Most compatible representation for small icon sizes; large sizes use PNG compression.
-	private static byte[] DibBytes(int size) {
-		using (var bmp = Render(size))
+	private static byte[] DibBytes(Bitmap bmp) {
+		using (var argb = ToArgb(bmp))
 		using (var ms = new MemoryStream())
 		using (var bw = new BinaryWriter(ms)) {
-			var data = bmp.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+			int size = argb.Width;
+			var data = argb.LockBits(new Rectangle(0, 0, size, size), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
 			int xorSize = size * size * 4;
 			int andStride = ((size + 31) / 32) * 4;
 			int andSize = andStride * size;
 			try {
-				bw.Write((uint)40);               // biSize
-				bw.Write((int)size);              // biWidth
-				bw.Write((int)(size * 2));        // biHeight (XOR + AND)
-				bw.Write((ushort)1);              // biPlanes
-				bw.Write((ushort)32);             // biBitCount
-				bw.Write((uint)0);                // biCompression = BI_RGB
-				bw.Write((uint)(xorSize + andSize)); // biSizeImage
+				bw.Write((uint)40);
+				bw.Write((int)size);
+				bw.Write((int)(size * 2));
+				bw.Write((ushort)1);
+				bw.Write((ushort)32);
+				bw.Write((uint)0);
+				bw.Write((uint)(xorSize + andSize));
 				bw.Write((int)0); bw.Write((int)0); bw.Write((uint)0); bw.Write((uint)0);
 				var row = new byte[size * 4];
 				for (int y = size - 1; y >= 0; y--) {
 					System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(data.Scan0, y * data.Stride), row, 0, row.Length);
-					bw.Write(row); // BGRA, bottom-up
+					bw.Write(row);
 				}
-				bw.Write(new byte[andSize]); // AND mask: 0 = use alpha channel
+				bw.Write(new byte[andSize]);
 			} finally {
-				bmp.UnlockBits(data);
+				argb.UnlockBits(data);
 			}
 			return ms.ToArray();
 		}
 	}
 
-	// ICO file; small sizes as DIB entries, large sizes PNG-compressed (standard for Windows icons).
-	public static void SaveIco(string path, int[] sizes) {
-		var images = new byte[sizes.Length][];
-		for (int i = 0; i < sizes.Length; i++) {
-			images[i] = sizes[i] >= 128 ? PngBytes(sizes[i]) : DibBytes(sizes[i]);
+	public static void SaveResizedPng(string sourcePng, int size, string outputPng) {
+		using (var source = new Bitmap(sourcePng))
+		using (var bmp = Resize(source, size)) {
+			bmp.Save(outputPng, ImageFormat.Png);
 		}
-		using (var fs = File.Create(path))
+	}
+
+	public static void SaveIco(string sourcePng, string frameSourceDir, string outputIco) {
+		int[] sizes = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
+		var images = new byte[sizes.Length][];
+		using (var source = new Bitmap(sourcePng)) {
+			for (int i = 0; i < sizes.Length; i++) {
+				int size = sizes[i];
+				string official = string.IsNullOrEmpty(frameSourceDir)
+					? null
+					: Path.Combine(frameSourceDir, "Square44x44Logo.targetsize-" + size + ".png");
+				if (official != null && File.Exists(official)) {
+					if (size >= 128) {
+						images[i] = File.ReadAllBytes(official);
+					} else {
+						using (var frame = new Bitmap(official)) {
+							images[i] = DibBytes(frame);
+						}
+					}
+				} else if (size >= 128) {
+					using (var resized = Resize(source, size)) {
+						images[i] = PngBytes(resized);
+					}
+				} else {
+					using (var resized = Resize(source, size)) {
+						images[i] = DibBytes(resized);
+					}
+				}
+			}
+		}
+		using (var fs = File.Create(outputIco))
 		using (var bw = new BinaryWriter(fs)) {
-			bw.Write((ushort)0);            // reserved
-			bw.Write((ushort)1);            // type: icon
-			bw.Write((ushort)sizes.Length); // image count
+			bw.Write((ushort)0);
+			bw.Write((ushort)1);
+			bw.Write((ushort)sizes.Length);
 			int offset = 6 + 16 * sizes.Length;
 			for (int i = 0; i < sizes.Length; i++) {
 				byte dim = sizes[i] >= 256 ? (byte)0 : (byte)sizes[i];
-				bw.Write(dim);              // width
-				bw.Write(dim);              // height
-				bw.Write((byte)0);          // palette colors
-				bw.Write((byte)0);          // reserved
-				bw.Write((ushort)1);        // color planes
-				bw.Write((ushort)32);       // bits per pixel
+				bw.Write(dim);
+				bw.Write(dim);
+				bw.Write((byte)0);
+				bw.Write((byte)0);
+				bw.Write((ushort)1);
+				bw.Write((ushort)32);
 				bw.Write((uint)images[i].Length);
 				bw.Write((uint)offset);
 				offset += images[i].Length;
@@ -138,9 +148,35 @@ public static class VSTermIcons {
 }
 "@ -ReferencedAssemblies System.Drawing
 
+if (-not (Test-Path -LiteralPath $SourcePng)) {
+	throw "Source icon not found: $SourcePng"
+}
+
+if (-not $FrameSourceDir) {
+	$candidates = @()
+	$terminalPackage = Get-ChildItem 'C:\Program Files\WindowsApps' -Directory -Filter 'Microsoft.WindowsTerminal_*' -ErrorAction SilentlyContinue |
+		Sort-Object Name -Descending | Select-Object -First 1
+	if ($terminalPackage) {
+		$candidates += (Join-Path $terminalPackage.FullName 'Images')
+	}
+	$appx = Get-AppxPackage -Name 'Microsoft.WindowsTerminal' -ErrorAction SilentlyContinue | Sort-Object Version -Descending | Select-Object -First 1
+	if ($appx -and $appx.InstallLocation) {
+		$candidates += (Join-Path $appx.InstallLocation 'Images')
+	}
+	foreach ($images in $candidates) {
+		if (Test-Path -LiteralPath (Join-Path $images 'Square44x44Logo.targetsize-256.png')) {
+			$FrameSourceDir = $images
+			break
+		}
+	}
+}
+
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-[VSTermIcons]::SaveIco((Join-Path $OutDir 'code.ico'), [int[]]@(16, 20, 24, 32, 40, 48, 64, 128, 256))
-[VSTermIcons]::SavePng((Join-Path $OutDir 'code_150x150.png'), 150)
-[VSTermIcons]::SavePng((Join-Path $OutDir 'code_70x70.png'), 70)
-[VSTermIcons]::SavePng((Join-Path $OutDir 'vsterm_512x512.png'), 512)
+$sourcePath = (Resolve-Path -LiteralPath $SourcePng).Path
+[TerminalIcons]::SaveIco($sourcePath, $FrameSourceDir, (Join-Path $OutDir 'code.ico'))
+[TerminalIcons]::SaveResizedPng($sourcePath, 150, (Join-Path $OutDir 'code_150x150.png'))
+[TerminalIcons]::SaveResizedPng($sourcePath, 70, (Join-Path $OutDir 'code_70x70.png'))
+if ($FrameSourceDir) {
+	Write-Output "ICO frame source: $FrameSourceDir"
+}
 Write-Output "icons written to $OutDir"

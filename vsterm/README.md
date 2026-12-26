@@ -1,6 +1,6 @@
-# VSTerm
+# Terminal
 
-VSTerm ist ein eigenständiger Windows-Terminal-Client auf Basis des echten VS-Code-Terminals.
+Terminal ist ein eigenständiger Windows-Terminal-Client auf Basis des echten VS-Code-Terminals.
 Der Fork (`vsterm/fork`) basiert auf VS Code 1.151.1 (Commit `5333c1dd67`) und nutzt die
 unveränderte Terminal-Implementierung von VS Code: xterm.js, node-pty, Terminal-Tabs, Splits,
 Profile, Shell-Integration, terminal-suggest und das Einstellungssystem.
@@ -15,13 +15,14 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
   - `browser/vsterm.contribution.ts`: Terminal-only-Standardwerte, Layout-Erzwingung,
     Fokus auf das erste Terminal, Schließen des Fensters beim letzten Terminal.
   - `browser/media/vsterm.css`: blendet die Panel-Kopfzeilen-Bestandteile aus, die kein
-    Terminal braucht (View-Switcher, Maximieren/Schließen), und setzt das VSTerm-Icon in die
-    Titlebar.
-  - `browser/media/vsterm-icon.svg`: Titlebar-Icon.
-- `product.json` – auf VSTerm umbenannt (`vsterm`, Datenordner `.vsterm`, `.vsterm-shared`,
-  URL-Protokoll `vsterm`, AppUserModelId `VSTerm.VSTerm`).
-- `resources/win32/code.ico`, `code_150x150.png`, `code_70x70.png`, `vsterm_512x512.png` –
-  generierte App-Icons (erzeugt mit `vsterm/make-icons.ps1`).
+    Terminal braucht (View-Switcher, Maximieren/Schließen), und setzt das Windows-Terminal-Icon
+    in die Titlebar.
+  - `browser/media/terminal-icon.png`: Titlebar-Icon (offizielles Windows-Terminal-Icon).
+- `product.json` – auf Terminal umbenannt (`terminal`, Datenordner `.terminal`, `.terminal-shared`,
+  URL-Protokoll `terminal`, AppUserModelId `Terminal.Terminal`).
+- `resources/win32/code.ico`, `code_150x150.png`, `code_70x70.png` – App-Icons mit dem
+  Windows-Terminal-Icon (erzeugt mit `vsterm/make-icons.ps1` aus `terminal-icon.png`, für die
+  ICO-Größen mit den offiziellen Target-Size-Assets von Windows Terminal).
 - `vsterm/` – Build-, Paket- und Testskripte (nicht Teil der App-Logik).
 
 ## Voraussetzungen
@@ -29,7 +30,7 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
 - Windows x64, Node.js, pnpm
 - Installiertes VS Code mit exakt demselben Commit (`5333c1dd67`). Ohne C++-Toolchain werden
   die vorgebauten nativen Module (node-pty, spdlog, …) und `node_modules.asar` aus dieser
-  Installation übernommen (gleiche ABI). Der Pfad lässt sich über `VSTERM_VSCODE_APP` setzen.
+  Installation übernommen (gleiche ABI). Der Pfad lässt sich über `TERMINAL_VSCODE_APP` setzen.
 
 ## Entwickeln
 
@@ -45,15 +46,15 @@ node build/next/build-fast.ts --client-only        # Dev-Build nach out/
 
 ```powershell
 node build/next/index.ts bundle --minify --nls     # Produktions-Bundle nach out-vscode/
-node vsterm/package.mjs                            # erzeugt ..\dist\VSTerm\
-..\dist\VSTerm\VSTerm.exe
+node vsterm/package.mjs                            # erzeugt ..\dist\Terminal\
+..\dist\Terminal\Terminal.exe
 ```
 
 `vsterm/package.mjs` kombiniert das Produktions-Bundle (`out-vscode` ohne Source Maps und ohne
 das nicht benötigte Sessions-Fenster) mit der Electron-Laufzeit aus `.build/electron`, den
 vorgebauten Node-Modulen und den benötigten Built-in-Extensions (`terminal-suggest`,
 `theme-defaults`, `theme-modern-icons`, `theme-seti`) zu einem klassischen VS-Code-Layout
-ohne Installer. `VSTerm.exe` wird per `rcedit` gebrandet.
+ohne Installer. `Terminal.exe` wird per `rcedit` gebrandet.
 
 ## Testen
 
@@ -64,7 +65,7 @@ Splits, Beenden).
 
 ## Profil und Einstellungen
 
-Benutzerdaten liegen unter `%APPDATA%\vsterm`, Erweiterungen unter `%USERPROFILE%\.vsterm`,
-geteilte Daten unter `%USERPROFILE%\.vsterm-shared`. Alle Terminal-Einstellungen von VS Code
-(`terminal.integrated.*`) funktionieren unverändert; VSTerm setzt lediglich passende
+Benutzerdaten liegen unter `%APPDATA%\Terminal`, Erweiterungen unter `%USERPROFILE%\.terminal`,
+geteilte Daten unter `%USERPROFILE%\.terminal-shared`. Alle Terminal-Einstellungen von VS Code
+(`terminal.integrated.*`) funktionieren unverändert; Terminal setzt lediglich passende
 Standardwerte.

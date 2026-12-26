@@ -1,10 +1,10 @@
 /**
- * Assembles the standalone VSTerm application for Windows (x64) from the local build output.
+ * Assembles the standalone Terminal application for Windows (x64) from the local build output.
  *
  * Layout of the produced folder (classic VS Code Windows layout, no installer):
  *
- *   dist/VSTerm/
- *     VSTerm.exe                      Electron runtime binary, renamed + branded via rcedit
+ *   dist/Terminal/
+ *     Terminal.exe                    Electron runtime binary, renamed + branded via rcedit
  *     *.dll, *.pak, locales/, ...     Electron runtime files from .build/electron
  *     resources/app/
  *       out/                          production bundle (out-vscode, without source maps)
@@ -17,7 +17,7 @@
  * The runtime node modules and prebuilt native addons (node-pty, spdlog, ...) are taken from a
  * locally installed VS Code of the same release. This machine has no C++ toolchain to rebuild
  * them, and the installed VS Code was built from the exact same commit and Electron version, so
- * its modules are ABI-identical. Override the source with VSTERM_VSCODE_APP=<.../resources/app>.
+ * its modules are ABI-identical. Override the source with TERMINAL_VSCODE_APP=<.../resources/app>.
  *
  * Usage: node vsterm/package.mjs [--out <dir>]
  */
@@ -28,7 +28,7 @@ import { spawnSync } from 'node:child_process';
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const outArgIndex = args.indexOf('--out');
-const outDir = outArgIndex !== -1 ? path.resolve(args[outArgIndex + 1]) : path.resolve(repoRoot, '..', 'dist', 'VSTerm');
+const outDir = outArgIndex !== -1 ? path.resolve(args[outArgIndex + 1]) : path.resolve(repoRoot, '..', 'dist', 'Terminal');
 const appDir = path.join(outDir, 'resources', 'app');
 
 function log(msg) {
@@ -41,12 +41,12 @@ function fail(msg) {
 }
 
 function findInstalledVsCodeApp() {
-	if (process.env.VSTERM_VSCODE_APP) {
-		return path.resolve(process.env.VSTERM_VSCODE_APP);
+	if (process.env.TERMINAL_VSCODE_APP) {
+		return path.resolve(process.env.TERMINAL_VSCODE_APP);
 	}
 	const base = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Microsoft VS Code');
 	if (!fs.existsSync(base)) {
-		fail('Microsoft VS Code installation not found (set VSTERM_VSCODE_APP to its resources/app folder).');
+		fail('Microsoft VS Code installation not found (set TERMINAL_VSCODE_APP to its resources/app folder).');
 	}
 	const candidates = [];
 	for (const entry of fs.readdirSync(base, { withFileTypes: true })) {
@@ -95,8 +95,8 @@ function gitRevParse(ref) {
 const upstreamCommit = gitRevParse('1.151.1') || gitRevParse('HEAD');
 const repoPkg = readJson(path.join(repoRoot, 'package.json'));
 const repoProduct = readJson(path.join(repoRoot, 'product.json'));
-if (repoProduct.nameShort !== 'VSTerm') {
-	fail('product.json is not branded as VSTerm.');
+if (repoProduct.nameShort !== 'Terminal') {
+	fail('product.json is not branded as Terminal.');
 }
 if (upstreamCommit && repoProduct.commit && repoProduct.commit !== upstreamCommit) {
 	fail(`product.json commit ${repoProduct.commit} does not match the upstream commit ${upstreamCommit}.`);
@@ -142,8 +142,8 @@ for (const entry of fs.readdirSync(electronDir, { withFileTypes: true })) {
 	}
 }
 
-log('Branding VSTerm.exe...');
-const exePath = path.join(outDir, 'VSTerm.exe');
+log('Branding Terminal.exe...');
+const exePath = path.join(outDir, 'Terminal.exe');
 copyFile(path.join(electronDir, 'Code - OSS.exe'), exePath);
 const rcedit = path.join(repoRoot, 'node_modules', 'rcedit', 'bin', 'rcedit.exe');
 const appVersion = '1.151.1';
@@ -152,12 +152,12 @@ const rceditArgs = [
 	'--set-icon', path.join(repoRoot, 'resources', 'win32', 'code.ico'),
 	'--set-file-version', appVersion,
 	'--set-product-version', appVersion,
-	'--set-version-string', 'ProductName', 'VSTerm',
-	'--set-version-string', 'FileDescription', 'VSTerm',
-	'--set-version-string', 'CompanyName', 'VSTerm',
-	'--set-version-string', 'LegalCopyright', 'Copyright (c) VSTerm contributors',
-	'--set-version-string', 'OriginalFilename', 'VSTerm.exe',
-	'--set-version-string', 'InternalName', 'VSTerm',
+	'--set-version-string', 'ProductName', 'Terminal',
+	'--set-version-string', 'FileDescription', 'Terminal',
+	'--set-version-string', 'CompanyName', 'Terminal',
+	'--set-version-string', 'LegalCopyright', 'Copyright (c) Terminal contributors',
+	'--set-version-string', 'OriginalFilename', 'Terminal.exe',
+	'--set-version-string', 'InternalName', 'Terminal',
 ];
 const rceditResult = spawnSync(rcedit, rceditArgs, { stdio: 'inherit' });
 if (rceditResult.status !== 0) {
@@ -182,7 +182,7 @@ copyDir(outSrc, outDest, (src) => {
 	if (rel.endsWith('.map')) {
 		return false;
 	}
-	// The separate VS Code Sessions window (agents UI, chat backgrounds) is never opened by VSTerm.
+	// The separate VS Code Sessions window (agents UI, chat backgrounds) is never opened by Terminal.
 	const relPosix = rel.split(path.sep).join('/');
 	if (relPosix === 'vs/sessions' || relPosix.startsWith('vs/sessions/')) {
 		return false;
@@ -196,7 +196,7 @@ const buildDate = fs.readFileSync(path.join(outSrc, 'date'), 'utf8').trim();
 const product = { ...repoProduct, commit: upstreamCommit, version: appVersion, date: buildDate };
 writeJson(path.join(appDir, 'product.json'), product);
 writeJson(path.join(appDir, 'package.json'), {
-	name: 'vsterm',
+	name: 'terminal',
 	version: appVersion,
 	author: repoPkg.author,
 	license: repoPkg.license,
@@ -293,7 +293,7 @@ function dirSize(dir) {
 }
 const mb = bytes => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 log(`Done: ${outDir} (${mb(dirSize(outDir))})`);
-log(`  VSTerm.exe: ${mb(fs.statSync(exePath).size)}`);
+log(`  Terminal.exe: ${mb(fs.statSync(exePath).size)}`);
 log(`  resources/app/out: ${mb(dirSize(outDest))}`);
 log(`  resources/app/extensions: ${mb(dirSize(extensionsDest))}`);
 log(`  node_modules.asar: ${mb(fs.statSync(path.join(appDir, 'node_modules.asar')).size)}`);

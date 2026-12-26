@@ -1,7 +1,7 @@
 param(
-	[string]$UserDataDir = 'C:\Users\xeno\AppData\Local\Temp\opencode\vsterm-dev-data',
-	[string]$ExtDir = 'C:\Users\xeno\AppData\Local\Temp\opencode\vsterm-dev-exts',
-	[string]$LogFile = 'C:\Users\xeno\AppData\Local\Temp\opencode\vsterm-dev-out.log',
+	[string]$UserDataDir = 'C:\Users\xeno\AppData\Local\Temp\opencode\terminal-dev-data',
+	[string]$ExtDir = 'C:\Users\xeno\AppData\Local\Temp\opencode\terminal-dev-exts',
+	[string]$LogFile = 'C:\Users\xeno\AppData\Local\Temp\opencode\terminal-dev-out.log',
 	[string]$ExtraArgs = ''
 )
 

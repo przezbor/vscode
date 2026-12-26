@@ -21,8 +21,8 @@ function findUnpacked() {
 	if (argIndex !== -1 && process.argv[argIndex + 1]) {
 		return path.resolve(process.argv[argIndex + 1]);
 	}
-	if (process.env.VSTERM_PREBUILT_UNPACKED) {
-		return path.resolve(process.env.VSTERM_PREBUILT_UNPACKED);
+	if (process.env.TERMINAL_PREBUILT_UNPACKED) {
+		return path.resolve(process.env.TERMINAL_PREBUILT_UNPACKED);
 	}
 	const candidates = [];
 	const localAppData = process.env.LOCALAPPDATA;
@@ -53,7 +53,7 @@ function findUnpacked() {
 		}
 	}
 	if (candidates.length === 0) {
-		throw new Error('Could not find a local VS Code installation. Pass --unpacked <path> or set VSTERM_PREBUILT_UNPACKED.');
+		throw new Error('Could not find a local VS Code installation. Pass --unpacked <path> or set TERMINAL_PREBUILT_UNPACKED.');
 	}
 	return candidates[0];
 }
