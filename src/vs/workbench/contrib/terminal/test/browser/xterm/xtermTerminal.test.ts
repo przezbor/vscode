@@ -501,6 +501,43 @@ suite('XtermTerminal', () => {
 		});
 	});
 
+	suite('image support', () => {
+		async function setTerminalConfiguration(configuration: Partial<ITerminalConfiguration>): Promise<void> {
+			await configurationService.setUserConfiguration('terminal.integrated', {
+				...defaultTerminalConfig,
+				...configuration
+			});
+			configurationService.onDidChangeConfigurationEmitter.fire(new class extends mock<IConfigurationChangeEvent>() {
+				override affectsConfiguration(section: string): boolean {
+					return section.startsWith('terminal.integrated');
+				}
+			});
+		}
+
+		test('loads and disposes the image addon when enableImages changes at runtime', async () => {
+			await setTerminalConfiguration({ enableImages: true, gpuAcceleration: 'on' });
+			const container = document.createElement('div');
+			document.body.appendChild(container);
+			store.add(toDisposable(() => container.remove()));
+			xterm.attachToElement(container);
+			await timeout(300);
+			const loadedWithWebgl = xterm.isImageAddonLoaded;
+
+			await setTerminalConfiguration({ enableImages: false, gpuAcceleration: 'on' });
+			await timeout(300);
+			const loadedAfterDisable = xterm.isImageAddonLoaded;
+
+			await setTerminalConfiguration({ enableImages: true, gpuAcceleration: 'on' });
+			await timeout(300);
+			const loadedAfterReenable = xterm.isImageAddonLoaded;
+
+			deepStrictEqual(
+				{ loadedWithWebgl, loadedAfterDisable, loadedAfterReenable },
+				{ loadedWithWebgl: true, loadedAfterDisable: false, loadedAfterReenable: true }
+			);
+		});
+	});
+
 	test('detached terminals do not register decoration shutdown listeners', () => {
 		const listenerCountAfterRegularXterm = listenerCount(onWillShutdown);
 		for (let index = 0; index < 50; index++) {

@@ -40,6 +40,13 @@ const vstermConfigurationDefaults = {
 	// The first-run hint points at a VS Code onboarding feature; keep the prompt clean instead.
 	'terminal.integrated.initialHint': false,
 
+	// Image support (Sixel, iTerm inline images, Kitty graphics). Images require the WebGL
+	// renderer and, on Windows, the newer ConPTY DLL shipped with the app to pass the graphics
+	// sequences through, so make sure all three are on by default.
+	'terminal.integrated.enableImages': true,
+	'terminal.integrated.gpuAcceleration': 'on',
+	'terminal.integrated.windowsUseConptyDll': true,
+
 	// Keep the app focused on the terminal: no AI features, welcome page, trust or update prompts.
 	'chat.disableAIFeatures': true,
 	'workbench.welcomePage.walkthroughs.openOnInstall': false,

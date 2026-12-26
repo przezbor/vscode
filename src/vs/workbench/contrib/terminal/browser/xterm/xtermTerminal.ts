@@ -157,6 +157,7 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 	private _webglWindow: Window | undefined;
 	private _serializeAddon?: SerializeAddonType;
 	private _imageAddon?: ImageAddonType;
+	private readonly _imageAddonDisposables = this._register(new DisposableStore());
 	private readonly _ligaturesAddon: MutableDisposable<LigaturesAddonType> = this._register(new MutableDisposable());
 	private _ligaturesAddonConfig?: ILigatureOptions;
 
@@ -636,6 +637,7 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 				}
 			}
 			this._refreshLigaturesAddon();
+			this._refreshImageAddon();
 		}
 	}
 
@@ -1054,6 +1056,10 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 		if (this._terminalConfigurationService.config.enableImages && this._webglAddon) {
 			if (!this._imageAddon) {
 				const AddonCtor = await this._xtermAddonLoader.importAddon('image');
+				// The config or renderer may have changed while the addon was loading
+				if (this._store.isDisposed || this._imageAddon || !this._terminalConfigurationService.config.enableImages || !this._webglAddon) {
+					return;
+				}
 				this._imageAddon = new AddonCtor();
 				this.raw.loadAddon(this._imageAddon);
 				type TerminalImageAddonActivatedClassification = {
@@ -1061,7 +1067,7 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 					comment: 'Tracks when the xterm.js image addon is loaded, including dynamic enablement';
 				};
 				this._telemetryService.publicLog2<{}, TerminalImageAddonActivatedClassification>('terminal/imageAddonActivated');
-				this._register(this._imageAddon.onImageAdded(() => {
+				this._imageAddonDisposables.add(this._imageAddon.onImageAdded(() => {
 					type TerminalImageAddedClassification = {
 						owner: 'anthonykim1';
 						comment: 'Tracks when an image is added to the terminal via the image addon';
@@ -1070,6 +1076,7 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 				}));
 			}
 		} else {
+			this._imageAddonDisposables.clear();
 			try {
 				this._imageAddon?.dispose();
 			} catch {

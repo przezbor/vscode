@@ -69,3 +69,12 @@ Benutzerdaten liegen unter `%APPDATA%\Terminal`, Erweiterungen unter `%USERPROFI
 geteilte Daten unter `%USERPROFILE%\.terminal-shared`. Alle Terminal-Einstellungen von VS Code
 (`terminal.integrated.*`) funktionieren unverändert; Terminal setzt lediglich passende
 Standardwerte.
+
+## Bilder (Sixel, iTerm, Kitty)
+
+Sixel-, iTerm-Inline- und Kitty-Grafiken sind standardmäßig aktiv
+(`terminal.integrated.enableImages: true`, `terminal.integrated.gpuAcceleration: "on"` und
+`terminal.integrated.windowsUseConptyDll: true`). xterm.js rendert die Bilder über das
+WebGL-Addon; unter Windows reicht die mitgelieferte `conpty.dll` die Grafik-Sequenzen durch,
+während die Inbox-ConPTY-Version sie entfernt. `terminal.integrated.enableImages` lässt sich
+zur Laufzeit umschalten, das Bild-Addon wird dann geladen bzw. entladen.
