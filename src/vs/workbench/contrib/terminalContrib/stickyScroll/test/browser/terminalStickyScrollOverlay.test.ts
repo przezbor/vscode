@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import type { Terminal } from '@xterm/xterm';
+import type { IMarker, Terminal } from '@xterm/xterm';
 import { deepStrictEqual, ok } from 'assert';
 import { SinonFakeTimersConfig, useFakeTimers } from 'sinon';
 import { importAMDNodeModule } from '../../../../../../amdX.js';
@@ -14,7 +14,7 @@ import { toDisposable } from '../../../../../../base/common/lifecycle.js';
 import { mock } from '../../../../../../base/test/common/mock.js';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../../base/test/common/utils.js';
 import { TestConfigurationService } from '../../../../../../platform/configuration/test/common/testConfigurationService.js';
-import { ICommandDetectionCapability, ITerminalCommand, TerminalCapability } from '../../../../../../platform/terminal/common/capabilities/capabilities.js';
+import { ICommandDetectionCapability, ICurrentPartialCommand, ITerminalCommand, TerminalCapability } from '../../../../../../platform/terminal/common/capabilities/capabilities.js';
 import { TerminalCapabilityStore } from '../../../../../../platform/terminal/common/capabilities/terminalCapabilityStore.js';
 import { TerminalLocation } from '../../../../../../platform/terminal/common/terminal.js';
 import { TestXtermLogger } from '../../../../../../platform/terminal/test/common/terminalTestHelpers.js';
@@ -42,12 +42,14 @@ suite('TerminalStickyScrollOverlay', () => {
 		promptRowCount = 1,
 		show = true,
 		location = 'panel',
-		fontSize = 14
+		fontSize = 14,
+		partial = false
 	}: {
 		promptRowCount?: number;
 		show?: boolean;
 		location?: 'panel' | 'side' | 'editor' | 'fixed' | 'upper split';
 		fontSize?: number;
+		partial?: boolean;
 	} = {}) {
 		const configurationService = new TestConfigurationService({
 			terminal: {
@@ -118,14 +120,34 @@ suite('TerminalStickyScrollOverlay', () => {
 
 		const promptStartMarker = raw.registerMarker();
 		ok(promptStartMarker);
-		await write('prompt\r\n'.repeat(promptRowCount - 1));
-		const marker = raw.registerMarker();
-		ok(marker);
-		await write('command\r\n' + 'output\r\n'.repeat(40));
-		const endMarker = raw.registerMarker();
-		ok(endMarker);
-		await write('next command\r\n' + 'next output\r\n'.repeat(20));
-		raw.scrollToLine(10);
+		let partialCommand: ICurrentPartialCommand | undefined;
+		let marker: IMarker | undefined;
+		let endMarker: IMarker | undefined;
+		if (partial) {
+			await write('PS> ssh host');
+			marker = raw.registerMarker();
+			ok(marker);
+			const commandExecutedMarker = raw.registerMarker();
+			ok(commandExecutedMarker);
+			partialCommand = {
+				command: 'ssh host',
+				promptStartMarker,
+				commandStartMarker: marker,
+				commandExecutedMarker,
+				getPromptRowCount: () => 1,
+				getCommandRowCount: () => 1,
+			};
+			await write('\r\n' + 'tui frame\r\n'.repeat(30));
+		} else {
+			await write('prompt\r\n'.repeat(promptRowCount - 1));
+			marker = raw.registerMarker();
+			ok(marker);
+			await write('command\r\n' + 'output\r\n'.repeat(40));
+			endMarker = raw.registerMarker();
+			ok(endMarker);
+			await write('next command\r\n' + 'next output\r\n'.repeat(20));
+			raw.scrollToLine(10);
+		}
 
 		const command = new class extends mock<ITerminalCommand>() {
 			override readonly command = 'command';
@@ -138,7 +160,8 @@ suite('TerminalStickyScrollOverlay', () => {
 		};
 		const commandDetection = new class extends mock<ICommandDetectionCapability>() {
 			override readonly hasRichCommandDetection = true;
-			override getCommandForLine() { return command; }
+			override readonly currentCommand = partialCommand;
+			override getCommandForLine() { return partialCommand ?? command; }
 		};
 		const capabilities = store.add(new TerminalCapabilityStore());
 		capabilities.add(TerminalCapability.CommandDetection, commandDetection);
@@ -270,6 +293,35 @@ suite('TerminalStickyScrollOverlay', () => {
 					buffer: 'normal',
 					visible: true,
 					offset: 0
+				});
+			});
+
+			test('hides the header when a cleared screen puts the prompt at the top of the viewport', async () => {
+				const { raw, element, write, clock } = await createOverlay(modernUI, { partial: true });
+				const visibleWhileCommandIsRunning = element.classList.contains('visible');
+				await write('\x1b[?25l\x1b[H\x1b[2J\x1b[H\x1b[?25hremote$ ');
+				await clock.tickAsync(100);
+				const afterClear = {
+					visible: element.classList.contains('visible'),
+					cursorRow: raw.buffer.active.cursorY,
+					viewportRow: raw.buffer.active.baseY + raw.buffer.active.cursorY - raw.buffer.active.viewportY,
+					line: raw.buffer.active.getLine(raw.buffer.active.baseY)?.translateToString(true)
+				};
+				await write('\r\nremote$ ');
+				await clock.tickAsync(100);
+				deepStrictEqual({
+					visibleWhileCommandIsRunning,
+					afterClear,
+					visibleAfterEnter: element.classList.contains('visible')
+				}, {
+					visibleWhileCommandIsRunning: true,
+					afterClear: {
+						visible: false,
+						cursorRow: 0,
+						viewportRow: 0,
+						line: 'remote$ '
+					},
+					visibleAfterEnter: false
 				});
 			});
 

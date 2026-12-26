@@ -305,6 +305,16 @@ export class TerminalStickyScrollOverlay extends Disposable {
 			return;
 		}
 
+		// Hide sticky scroll when the live cursor is at or directly below the region the overlay
+		// would cover. This happens for example when a TUI application running in the normal buffer
+		// clears the screen and moves the cursor home, placing the prompt at the top of the viewport
+		// while the command is still running.
+		const cursorViewportY = buffer.baseY + buffer.cursorY - buffer.viewportY;
+		if (cursorViewportY >= 0 && cursorViewportY <= stickyScrollLineCount) {
+			this._setVisible(false);
+			return;
+		}
+
 		// Hide sticky scroll for the partial command if it looks like there is a pager like `less`
 		// or `git log` active. This is done by checking if the bottom left cell contains the :
 		// character and the cursor is immediately to its right. This improves the behavior of a
