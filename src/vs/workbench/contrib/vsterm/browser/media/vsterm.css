@@ -1,0 +1,22 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/*
+ * VSTerm is a terminal-only application: the terminal panel is the only view in the workbench
+ * and always fills the window. Hide the panel's view switcher (Problems, Output, Debug Console,
+ * Terminal, Ports) and the panel maximize/restore and close buttons, which have no meaning here.
+ * The terminal tabs and the terminal actions in the panel title remain available.
+ */
+.monaco-workbench .part.panel > .composite.title .composite-bar-container,
+.monaco-workbench .part.panel > .composite.title .global-actions,
+.monaco-workbench .part.panel > .composite.title .title-actions .separator {
+	display: none !important;
+}
+
+/* Show the VSTerm icon in the custom title bar instead of the VS Code logo. */
+.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-left > .window-appicon:not(.codicon) {
+	/* !important is needed because in the production bundle this rule comes before titlebarpart.css. */
+	background-image: url('./vsterm-icon.svg') !important;
+}
