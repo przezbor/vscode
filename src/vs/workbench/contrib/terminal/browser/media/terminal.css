@@ -111,6 +111,15 @@
 	z-index: 30;
 }
 
+.monaco-workbench .terminal-editor .xterm-scrollable-element,
+.monaco-workbench .pane-body.integrated-terminal .xterm-scrollable-element {
+	/* Must be higher than .xterm-viewport. Keep the stacking context on the element that owns
+	 * the opaque terminal background; a z-index on .xterm-screen (whose background is transparent)
+	 * disables LCD subpixel antialiasing for the DOM renderer's text and makes it look soft and
+	 * grayscale on Windows. */
+	z-index: 31;
+}
+
 .monaco-workbench .terminal-editor .xterm-decoration-overview-ruler,
 .monaco-workbench .pane-body.integrated-terminal .xterm-decoration-overview-ruler {
 	z-index: 31; /* Must be higher than .xterm-viewport */
@@ -119,7 +128,8 @@
 
 .monaco-workbench .terminal-editor .xterm-screen,
 .monaco-workbench .pane-body.integrated-terminal .xterm-screen {
-	z-index: 31;
+	/* Do not create a stacking context here, see .xterm-scrollable-element above. */
+	z-index: auto;
 }
 
 .xterm .xterm-screen {

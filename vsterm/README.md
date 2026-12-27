@@ -2,8 +2,10 @@
 
 Terminal ist ein eigenständiger Windows-Terminal-Client auf Basis des echten VS-Code-Terminals.
 Der Fork (`vsterm/fork`) basiert auf VS Code 1.151.1 (Commit `5333c1dd67`) und nutzt die
-unveränderte Terminal-Implementierung von VS Code: xterm.js, node-pty, Terminal-Tabs, Splits,
-Profile, Shell-Integration, terminal-suggest und das Einstellungssystem.
+Terminal-Implementierung von VS Code: xterm.js, node-pty, Terminal-Tabs, Splits, Profile,
+Shell-Integration, terminal-suggest und das Einstellungssystem. Gegenüber VS Code sind nur wenige
+Stellen angepasst (scharfe Schrift über den DOM-Renderer, Bild-Addon auch ohne WebGL); siehe
+[Schriftbild](#schriftbild) und [Bilder](#bilder-sixel-iterm-kitty).
 
 Die App ist ausschließlich ein Terminal: Editor, Sidebar, Activity Bar, Secondary Side Bar,
 Status Bar und Menüleiste sind dauerhaft ausgeblendet; das Terminal-Panel füllt das gesamte
@@ -70,11 +72,23 @@ geteilte Daten unter `%USERPROFILE%\.terminal-shared`. Alle Terminal-Einstellung
 (`terminal.integrated.*`) funktionieren unverändert; Terminal setzt lediglich passende
 Standardwerte.
 
+## Schriftbild
+
+Terminal rendert standardmäßig über den DOM-Renderer (`terminal.integrated.gpuAcceleration: "off"`),
+weil xterm.js im WebGL-Renderer Text nur grau ohne ClearType-Subpixelglättung zeichnet, was unter
+Windows unscharf wirkt. Zusätzlich liegt der Stacking-Context für das Terminal nicht mehr auf
+`.xterm-screen`, sondern auf `.xterm-scrollable-element` (`terminal.css`): `.xterm-screen` hatte
+`z-index: 31` bei transparentem Hintergrund, wodurch Chromium die LCD-Subpixelglättung für den
+gesamten Terminaltext abschaltet. Wer den WebGL-Renderer bevorzugt, kann
+`terminal.integrated.gpuAcceleration` auf `"auto"` oder `"on"` stellen; der Text wird dann wieder
+grau geglättet.
+
 ## Bilder (Sixel, iTerm, Kitty)
 
 Sixel-, iTerm-Inline- und Kitty-Grafiken sind standardmäßig aktiv
-(`terminal.integrated.enableImages: true`, `terminal.integrated.gpuAcceleration: "on"` und
-`terminal.integrated.windowsUseConptyDll: true`). xterm.js rendert die Bilder über das
-WebGL-Addon; unter Windows reicht die mitgelieferte `conpty.dll` die Grafik-Sequenzen durch,
-während die Inbox-ConPTY-Version sie entfernt. `terminal.integrated.enableImages` lässt sich
-zur Laufzeit umschalten, das Bild-Addon wird dann geladen bzw. entladen.
+(`terminal.integrated.enableImages: true` und `terminal.integrated.windowsUseConptyDll: true`).
+Das xterm.js-Bild-Addon zeichnet die Bilder in Canvas-Ebenen über dem Terminal und funktioniert
+mit dem DOM-Renderer (Standard) genauso wie mit dem WebGL-Renderer; der Text behält dabei
+ClearType. Unter Windows reicht die mitgelieferte `conpty.dll` die Grafik-Sequenzen durch,
+während die Inbox-ConPTY-Version sie entfernt. `terminal.integrated.enableImages` lässt sich zur
+Laufzeit umschalten, das Bild-Addon wird dann geladen bzw. entladen.

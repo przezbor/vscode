@@ -545,6 +545,7 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 		}, { passive: true }));
 
 		this._refreshLigaturesAddon();
+		this._refreshImageAddon();
 
 		this._attached = { container, options };
 		// Screen must be created at this point as xterm.open is called
@@ -1052,12 +1053,13 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 
 	@debounce(100)
 	private async _refreshImageAddon(): Promise<void> {
-		// Only allow the image addon when webgl is being used to avoid possible GPU issues
-		if (this._terminalConfigurationService.config.enableImages && this._webglAddon) {
+		// The image addon renders its images into canvas layers on the screen element and works with
+		// both the WebGL renderer and the DOM renderer.
+		if (this._terminalConfigurationService.config.enableImages) {
 			if (!this._imageAddon) {
 				const AddonCtor = await this._xtermAddonLoader.importAddon('image');
-				// The config or renderer may have changed while the addon was loading
-				if (this._store.isDisposed || this._imageAddon || !this._terminalConfigurationService.config.enableImages || !this._webglAddon) {
+				// The config may have changed while the addon was loading
+				if (this._store.isDisposed || this._imageAddon || !this._terminalConfigurationService.config.enableImages) {
 					return;
 				}
 				this._imageAddon = new AddonCtor();

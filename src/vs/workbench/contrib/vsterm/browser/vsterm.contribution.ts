@@ -40,11 +40,15 @@ const vstermConfigurationDefaults = {
 	// The first-run hint points at a VS Code onboarding feature; keep the prompt clean instead.
 	'terminal.integrated.initialHint': false,
 
-	// Image support (Sixel, iTerm inline images, Kitty graphics). Images require the WebGL
-	// renderer and, on Windows, the newer ConPTY DLL shipped with the app to pass the graphics
-	// sequences through, so make sure all three are on by default.
+	// Image support (Sixel, iTerm inline images, Kitty graphics). The image addon draws its canvas
+	// layers on top of the DOM renderer, so images work without WebGL. On Windows the newer ConPTY
+	// DLL shipped with the app is needed to pass the graphics sequences through.
+	//
+	// GPU acceleration stays off by default: the DOM renderer draws text with ClearType subpixel
+	// antialiasing, which keeps the terminal crisp on Windows, while the WebGL renderer only
+	// produces grayscale antialiasing. "auto"/"on" can still be selected in the settings.
 	'terminal.integrated.enableImages': true,
-	'terminal.integrated.gpuAcceleration': 'on',
+	'terminal.integrated.gpuAcceleration': 'off',
 	'terminal.integrated.windowsUseConptyDll': true,
 
 	// Keep the app focused on the terminal: no AI features, welcome page, trust or update prompts.

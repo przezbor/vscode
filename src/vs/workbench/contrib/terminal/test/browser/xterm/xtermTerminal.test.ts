@@ -536,6 +536,20 @@ suite('XtermTerminal', () => {
 				{ loadedWithWebgl: true, loadedAfterDisable: false, loadedAfterReenable: true }
 			);
 		});
+
+		test('loads the image addon with the DOM renderer when GPU acceleration is off', async () => {
+			await setTerminalConfiguration({ enableImages: true, gpuAcceleration: 'off' });
+			const container = document.createElement('div');
+			document.body.appendChild(container);
+			store.add(toDisposable(() => container.remove()));
+			xterm.attachToElement(container);
+			await timeout(300);
+
+			deepStrictEqual(
+				{ gpuAccelerated: xterm.isGpuAccelerated, imageAddonLoaded: xterm.isImageAddonLoaded },
+				{ gpuAccelerated: false, imageAddonLoaded: true }
+			);
+		});
 	});
 
 	test('detached terminals do not register decoration shutdown listeners', () => {
