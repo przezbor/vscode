@@ -49,7 +49,14 @@ export class EnvironmentMainService extends NativeEnvironmentService implements 
 	get backupHome(): string { return join(this.userDataPath, 'Backups'); }
 
 	@memoize
-	get mainIPCHandle(): string { return createStaticIPCHandle(this.userDataPath, 'main', this.productService.version); }
+	get mainIPCHandle(): string {
+		// Elevated launches (e.g. "New Terminal (Administrator)" from the
+		// taskbar Jump List) must not be forwarded to a running non-elevated
+		// instance, otherwise the new window would not be elevated. Use a
+		// dedicated IPC handle so they get their own main process instead.
+		const type = this.args['admin'] ? 'admin' : 'main';
+		return createStaticIPCHandle(this.userDataPath, type, this.productService.version);
+	}
 
 	@memoize
 	get mainLockfile(): string { return join(this.userDataPath, 'code.lock'); }
