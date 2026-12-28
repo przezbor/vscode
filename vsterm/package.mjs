@@ -118,6 +118,12 @@ if (!fs.existsSync(path.join(electronDir, 'Code - OSS.exe'))) {
 	fail('.build/electron/Code - OSS.exe missing. Run vsterm/sync-native.mjs / dev setup first.');
 }
 
+log('Building patched @xterm/xterm...');
+const xtermBuild = spawnSync(process.execPath, [path.join(repoRoot, 'vsterm', 'xterm', 'build.mjs'), '--no-install'], { cwd: repoRoot, stdio: 'inherit' });
+if (xtermBuild.status !== 0) {
+	fail(`vsterm/xterm/build.mjs failed with exit code ${xtermBuild.status}`);
+}
+
 // ---------------------------------------------------------------------------------------------
 // 1. Clean output folder
 // ---------------------------------------------------------------------------------------------
@@ -220,6 +226,22 @@ copyDir(unpackedSrc, unpackedDest, (src) => {
 	return !excludedUnpacked.some(ex => rel === ex || rel.startsWith(ex + '/'));
 });
 copyDir(path.join(installedApp, 'node_modules'), path.join(appDir, 'node_modules'));
+
+// 3c-2. Fork-patched xterm.js (DOM renderer with cell-filling vector glyphs). terminalInstance.ts
+// loads the terminal core from resources/app/node_modules instead of node_modules.asar.
+const patchedXterm = path.join(repoRoot, 'vsterm', 'xterm', 'dist', 'xterm.js');
+if (!fs.existsSync(patchedXterm)) {
+	fail('vsterm/xterm/dist/xterm.js missing. Run "node vsterm/xterm/build.mjs" first.');
+}
+log('Copying patched @xterm/xterm...');
+const xtermDest = path.join(appDir, 'node_modules', '@xterm', 'xterm');
+copyFile(patchedXterm, path.join(xtermDest, 'lib', 'xterm.js'));
+writeJson(path.join(xtermDest, 'package.json'), {
+	name: '@xterm/xterm',
+	version: '6.1.0-beta.337',
+	main: 'lib/xterm.js',
+	license: 'MIT'
+});
 
 // 3d. Built-in extensions needed by a terminal-only workbench
 log('Copying built-in extensions...');

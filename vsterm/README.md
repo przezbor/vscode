@@ -4,8 +4,9 @@ Terminal ist ein eigenständiger Windows-Terminal-Client auf Basis des echten VS
 Der Fork (`vsterm/fork`) basiert auf VS Code 1.151.1 (Commit `5333c1dd67`) und nutzt die
 Terminal-Implementierung von VS Code: xterm.js, node-pty, Terminal-Tabs, Splits, Profile,
 Shell-Integration, terminal-suggest und das Einstellungssystem. Gegenüber VS Code sind nur wenige
-Stellen angepasst (scharfe Schrift über den DOM-Renderer, Bild-Addon auch ohne WebGL); siehe
-[Schriftbild](#schriftbild) und [Bilder](#bilder-sixel-iterm-kitty).
+Stellen angepasst (scharfe Schrift über den DOM-Renderer, Vektor-Zeichen für Block- und
+Rahmenzeichen, Bild-Addon auch ohne WebGL); siehe [Schriftbild](#schriftbild) und
+[Bilder](#bilder-sixel-iterm-kitty).
 
 Die App ist ausschließlich ein Terminal: Editor, Sidebar, Activity Bar, Secondary Side Bar,
 Status Bar und Menüleiste sind dauerhaft ausgeblendet; das Terminal-Panel füllt das gesamte
@@ -25,6 +26,10 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
 - `resources/win32/code.ico`, `code_150x150.png`, `code_70x70.png` – App-Icons mit dem
   Windows-Terminal-Icon (erzeugt mit `vsterm/make-icons.ps1` aus `terminal-icon.png`, für die
   ICO-Größen mit den offiziellen Target-Size-Assets von Windows Terminal).
+- `vsterm/xterm/` – Fork-Patch für xterm.js: Der DOM-Renderer zeichnet Box-Drawing-, Block- und
+  Powerline-Zeichen als zellfüllende Vektor-Masken (wie die Custom-Glyphs des WebGL-Renderers).
+  `build.mjs` baut das gepatchte `xterm.js` aus dem xterm-Quellpaket in `node_modules` plus den
+  Dateien unter `vsterm/xterm/src/`.
 - `vsterm/` – Build-, Paket- und Testskripte (nicht Teil der App-Logik).
 
 ## Voraussetzungen
@@ -39,6 +44,7 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
 ```powershell
 pnpm install --ignore-scripts --frozen-lockfile   # nur falls node_modules fehlt
 node vsterm/sync-native.mjs                        # native Module aus installiertem VS Code
+node vsterm/xterm/build.mjs                        # gepatchtes xterm.js bauen/installieren
 node build/next/build-fast.ts --client-only        # Dev-Build nach out/
 .\vsterm\run-dev.ps1 -ExtraArgs '--remote-debugging-port=9222'
 .\vsterm\stop-dev.ps1
@@ -48,7 +54,7 @@ node build/next/build-fast.ts --client-only        # Dev-Build nach out/
 
 ```powershell
 node build/next/index.ts bundle --minify --nls     # Produktions-Bundle nach out-vscode/
-node vsterm/package.mjs                            # erzeugt ..\dist\Terminal\
+node vsterm/package.mjs                            # baut xterm.js und erzeugt ..\dist\Terminal\
 ..\dist\Terminal\Terminal.exe
 ```
 
@@ -56,7 +62,10 @@ node vsterm/package.mjs                            # erzeugt ..\dist\Terminal\
 das nicht benötigte Sessions-Fenster) mit der Electron-Laufzeit aus `.build/electron`, den
 vorgebauten Node-Modulen und den benötigten Built-in-Extensions (`terminal-suggest`,
 `theme-defaults`, `theme-modern-icons`, `theme-seti`) zu einem klassischen VS-Code-Layout
-ohne Installer. `Terminal.exe` wird per `rcedit` gebrandet.
+ohne Installer. `Terminal.exe` wird per `rcedit` gebrandet. Vorher baut es das gepatchte
+`xterm.js` über `vsterm/xterm/build.mjs` und kopiert es entpackt nach
+`resources/app/node_modules/@xterm/xterm/lib/xterm.js`; `terminalInstance.ts` lädt es direkt von
+dort (statt aus `node_modules.asar`).
 
 ## Testen
 
@@ -82,6 +91,33 @@ Windows unscharf wirkt. Zusätzlich liegt der Stacking-Context für das Terminal
 gesamten Terminaltext abschaltet. Wer den WebGL-Renderer bevorzugt, kann
 `terminal.integrated.gpuAcceleration` auf `"auto"` oder `"on"` stellen; der Text wird dann wieder
 grau geglättet.
+
+Der DOM-Renderer zeichnet Box-Drawing-Zeichen (U+2500–U+257F), Block-Elemente (U+2580–U+259F,
+außer den Schattierungszeichen U+2591–U+2593) und Powerline-Separatoren (U+E0B0–U+E0B7) als
+zellfüllende SVG-Masken mit derselben Geometrie wie die Custom-Glyphs des WebGL-Renderers
+(`vsterm/xterm/`). Dadurch füllen diese Zeichen ihre Zelle unabhängig von der Schrift-Hinted-Höhe
+– etwa bei Fenster-Zoom (`Ctrl+-`/`Ctrl+=`, zurücksetzen mit `Ctrl+Num0`, fraktionaler
+Device-Pixel-Ratio) oder Windows-Anzeigeskalierung – und es entstehen keine Lücken mehr zwischen
+Zeilen in Scrollbars, Trennlinien und Rahmen.
+
+Die Masken sind auf ganze Geräte-Pixel ausgelegt: Das Overlay-Rechteck einer Zelle und die
+SVG-Maske sind so groß wie die aufgerundete Zellbreite bzw. Zellhöhe in Geräte-Pixeln (die
+Zeilenhöhe wird vorher auf Chromiums 1/64-Geräte-Pixel-Layoutraster quantisiert), und die
+`viewBox` verwendet Geräte-Pixel als Einheit. Chromium rastert Masken-Kacheln auf einem ganzen
+Geräte-Pixel-Raster und rundet den Kachelursprung; ein Boxmaß mit fraktionalen Geräte-Pixeln
+würde die Kachel stattdessen strecken und Linien je nach Spalte abwechselnd 1 oder 2 Pixel dick
+zeichnen. Deshalb werden geradlinige Rahmenlinien in ganzzahlige, gefüllte Rechtecke auf dem
+Kachelraster umgewandelt: Die Linienstärke ist `max(1, round(Strichstärke * DPR))` Geräte-Pixel,
+an Ecken/Abzweigungen werden die Segmente um die halbe Stärke verlängert (Gehrung), freie Enden
+bleiben bündig, und Segmente, die den Zellrand berühren, reichen bis an die volle Kachelkante,
+damit benachbarte Zeilen und Spalten ohne Lücke überlappen. Block-Elemente werden in Achtel-
+Rasterung auf die ganze Kachelgröße gerundet, sodass auch vollflächige Blöcke und Scrollbar-Daumen
+über Zellgrenzen hinweg geschlossen bleiben. Kurven und Powerline-Formen bleiben antialiasing-
+Pfade in Geräte-Pixel-Koordinaten. Jede Zelle wird über `left: var(--xterm-custom-glyph-x)` direkt
+an der Zeile verankert (nicht am Inline-Span), weil Chromium Inline-Layout auf 1/64 CSS-Pixel
+quantisiert und sonst gleiche Spalten von Zeile zu Zeile wandern. Der Kachelursprung kann durch
+das Runden auf Geräte-Pixel um weniger als ein Pixel von der exakten fraktionalen Zellposition
+abweichen; Linienstärke und Ausrichtung über alle Zeilen und Spalten bleiben dabei konstant.
 
 ## Bilder (Sixel, iTerm, Kitty)
 
