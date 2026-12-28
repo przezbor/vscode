@@ -38,7 +38,7 @@ import { IAddedViewDescriptorRef, ICustomViewDescriptor, IView, IViewContainerMo
 import { IViewsService } from '../../../services/views/common/viewsService.js';
 import { FocusedViewContext } from '../../../common/contextkeys.js';
 import { IExtensionService } from '../../../services/extensions/common/extensions.js';
-import { COMPACT_FLOATING_PANEL_MARGIN, FLOATING_PANEL_MARGIN, isHorizontal, IWorkbenchLayoutService, LayoutSettings, Position } from '../../../services/layout/browser/layoutService.js';
+import { COMPACT_FLOATING_PANEL_MARGIN, FLOATING_PANEL_MARGIN, isHorizontal, isTerminalApplication, IWorkbenchLayoutService, LayoutSettings, Position } from '../../../services/layout/browser/layoutService.js';
 import { IBaseActionViewItemOptions } from '../../../../base/browser/ui/actionbar/actionViewItems.js';
 import { ILogService } from '../../../../platform/log/common/log.js';
 import { ViewContainerMenuActions } from './viewMenuActions.js';
@@ -644,7 +644,7 @@ export class ViewPaneContainer<MementoType extends object = object> extends Comp
 			}
 
 			const isPanel = this.viewDescriptorService.getViewContainerLocation(this.viewContainer) === ViewContainerLocation.Panel;
-			const bottomGap = !isPanel || !this.layoutService.isFloatingPanelsEnabled() ? 0
+			const bottomGap = !isPanel || !this.layoutService.isFloatingPanelsEnabled() || isTerminalApplication() ? 0
 				: this.layoutService.getPanelPosition() === Position.TOP ? 1
 					: (this.layoutService.isModernUICompact() ? COMPACT_FLOATING_PANEL_MARGIN : FLOATING_PANEL_MARGIN) + 1;
 			this.paneview.layout(Math.max(0, dimension.height - bottomGap), dimension.width);

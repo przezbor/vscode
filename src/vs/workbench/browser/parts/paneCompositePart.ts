@@ -13,7 +13,7 @@ import { IPaneComposite } from '../../common/panecomposite.js';
 import { IViewDescriptorService, ViewContainerLocation } from '../../common/views.js';
 import { DisposableStore, IDisposable, MutableDisposable } from '../../../base/common/lifecycle.js';
 import { IView } from '../../../base/browser/ui/grid/grid.js';
-import { IWorkbenchLayoutService, Parts, SINGLE_WINDOW_PARTS, getFloatingOuterGutterEdges, getFloatingPaneCompositeHorizontalMargins, getFloatingPaneCompositeVerticalMargins, getFloatingPaneCompositeVerticalOuterEdges } from '../../services/layout/browser/layoutService.js';
+import { IWorkbenchLayoutService, Parts, SINGLE_WINDOW_PARTS, getFloatingOuterGutterEdges, getFloatingPaneCompositeHorizontalMargins, getFloatingPaneCompositeVerticalMargins, getFloatingPaneCompositeVerticalOuterEdges, isTerminalApplication } from '../../services/layout/browser/layoutService.js';
 import { CompositePart, ICompositePartOptions, ICompositeTitleLabel } from './compositePart.js';
 import { getPinnedViewContainers, IPaneCompositeBarOptions, onDidChangePinnedViewContainers, PaneCompositeBar, setWindowPinnedViewContainers } from './paneCompositeBar.js';
 import { IPinnedViewContainerState } from '../../services/panecomposite/browser/panecomposite.js';
@@ -753,7 +753,7 @@ export abstract class AbstractPaneCompositePart extends CompositePart<PaneCompos
 	 * margin, so its width inset is larger on that side.
 	 */
 	private getFloatingInset(): { width: number; height: number; verticalMargin: number } {
-		if (!this.layoutService.isFloatingPanelsEnabled()) {
+		if (!this.layoutService.isFloatingPanelsEnabled() || isTerminalApplication()) {
 			return { width: 0, height: 0, verticalMargin: 0 };
 		}
 

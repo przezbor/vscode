@@ -18,8 +18,9 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
   - `browser/vsterm.contribution.ts`: Terminal-only-Standardwerte, Layout-Erzwingung,
     Fokus auf das erste Terminal, Schließen des Fensters beim letzten Terminal.
   - `browser/media/vsterm.css`: blendet die Panel-Kopfzeilen-Bestandteile aus, die kein
-    Terminal braucht (View-Switcher, Maximieren/Schließen), und setzt das Windows-Terminal-Icon
-    in die Titlebar.
+    Terminal braucht (View-Switcher, Maximieren/Schließen), setzt das Windows-Terminal-Icon
+    in die Titlebar und dockt das Terminal-Raster bündig an den linken und unteren Fensterrand
+    (ohne Kartenabstand, Rahmen und 20px-Gutter).
   - `browser/media/terminal-icon.png`: Titlebar-Icon (offizielles Windows-Terminal-Icon).
 - `product.json` – auf Terminal umbenannt (`terminal`, Datenordner `.terminal`, `.terminal-shared`,
   URL-Protokoll `terminal`, AppUserModelId `Terminal.Terminal`).
@@ -99,6 +100,14 @@ zellfüllende SVG-Masken mit derselben Geometrie wie die Custom-Glyphs des WebGL
 – etwa bei Fenster-Zoom (`Ctrl+-`/`Ctrl+=`, zurücksetzen mit `Ctrl+Num0`, fraktionaler
 Device-Pixel-Ratio) oder Windows-Anzeigeskalierung – und es entstehen keine Lücken mehr zwischen
 Zeilen in Scrollbars, Trennlinien und Rahmen.
+
+`Ctrl+-`/`Ctrl+=` ist der Seiten-Zoom des Workbench-Fensters (Chromium-Zoom): Die gesamte
+Oberfläche und damit auch die Schrift werden physisch kleiner bzw. größer; Schriftfamilie,
+Schriftschnitt und `terminal.integrated.fontSize` bleiben unverändert, und das Terminal misst
+Zeilen/Spalten neu. Die Terminal-Schriftgröße selbst ändern die separaten Befehle
+„Increase/Decrease/Reset Font Size" (bzw. `Ctrl+Mausrad`), die `terminal.integrated.fontSize`
+anpassen. Beim Hinauszoomen wirkt Text durch die kleinere Geräte-Pixelgröße und das
+ClearType-Hinting leichter/dünner, obwohl die Schriftart gleich bleibt.
 
 Die Masken sind auf ganze Geräte-Pixel ausgelegt: Das Overlay-Rechteck einer Zelle und die
 SVG-Maske sind so groß wie die aufgerundete Zellbreite bzw. Zellhöhe in Geräte-Pixeln (die

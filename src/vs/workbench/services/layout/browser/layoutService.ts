@@ -15,6 +15,7 @@ import { CustomTitleBarVisibility, TitleBarSetting, getMenuBarVisibility, hasCus
 import { isFullscreen, isWCOEnabled } from '../../../../base/browser/browser.js';
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { IDisposable } from '../../../../base/common/lifecycle.js';
+import product from '../../../../platform/product/common/product.js';
 
 export const IWorkbenchLayoutService = refineServiceDecorator<ILayoutService, IWorkbenchLayoutService>(ILayoutService);
 
@@ -92,7 +93,19 @@ export const COMPACT_FLOATING_PANEL_OUTER_MARGIN = 0;
 /** The trailing card margin; the following card supplies the resolved inter-panel gap. */
 export const FLOATING_PANEL_INNER_MARGIN = 0;
 
+/**
+ * Whether this build is the terminal-only application (Terminal). It docks its terminal
+ * grid edge-to-edge instead of floating the panel as a card, so all floating margins,
+ * outer gutters and border insets are zero. Keep in sync with `vsterm.css`.
+ */
+export function isTerminalApplication(): boolean {
+	return product.applicationName === 'terminal';
+}
+
 export function getFloatingPanelMargin(layoutService: IWorkbenchLayoutService): number {
+	if (isTerminalApplication()) {
+		return 0;
+	}
 	return layoutService.isModernUICompact() ? COMPACT_FLOATING_PANEL_MARGIN : layoutService.getPanelSpacing();
 }
 
@@ -101,6 +114,9 @@ export function getFloatingPanelMargin(layoutService: IWorkbenchLayoutService): 
  * `--modern-ui-floating-card-outer-margin` in `floatingPanels.css`.
  */
 export function getFloatingPanelOuterMargin(layoutService: IWorkbenchLayoutService): number {
+	if (isTerminalApplication()) {
+		return 0;
+	}
 	return layoutService.isModernUICompact() ? COMPACT_FLOATING_PANEL_OUTER_MARGIN : FLOATING_PANEL_MARGIN;
 }
 
@@ -293,7 +309,7 @@ export function getFloatingOuterGutterEdges(layoutService: IWorkbenchLayoutServi
  * margins in `floatingPanels.css`.
  */
 export function getFloatingPaneCompositeHorizontalMargins(layoutService: IWorkbenchLayoutService, partId: Parts): { left: number; right: number } {
-	if (!layoutService.isFloatingPanelsEnabled()) {
+	if (!layoutService.isFloatingPanelsEnabled() || isTerminalApplication()) {
 		return { left: 0, right: 0 };
 	}
 
@@ -351,7 +367,7 @@ export function getFloatingPaneCompositeVerticalMargins(
 	partId: Parts,
 	targetWindow: Window
 ): { top: number; bottom: number } {
-	if (!layoutService.isFloatingPanelsEnabled()) {
+	if (!layoutService.isFloatingPanelsEnabled() || isTerminalApplication()) {
 		return { top: 0, bottom: 0 };
 	}
 
@@ -411,7 +427,7 @@ export function getFloatingEditorVerticalMargins(
 	layoutService: IWorkbenchLayoutService,
 	targetWindow: Window
 ): { top: number; bottom: number } {
-	if (!layoutService.isFloatingPanelsEnabled()) {
+	if (!layoutService.isFloatingPanelsEnabled() || isTerminalApplication()) {
 		return { top: 0, bottom: 0 };
 	}
 

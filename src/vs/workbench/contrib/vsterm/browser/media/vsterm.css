@@ -20,3 +20,32 @@
 	/* !important is needed because in the production bundle this rule comes before titlebarpart.css. */
 	background-image: url('./terminal-icon.png') !important;
 }
+
+/*
+ * Dock the terminal grid edge-to-edge instead of floating the panel as a card.
+ * Mirrors `isTerminalApplication()` in layoutService.ts, paneCompositePart.ts and
+ * viewPaneContainer.ts, which zero the floating margins, gutters and border inset.
+ */
+.monaco-workbench.floating-panels .part.panel.pane-composite-part {
+	margin: 0 !important;
+	border: none !important;
+	border-radius: 0 !important;
+	clip-path: none !important;
+}
+
+/*
+ * Drop the 20px shell-integration gutter and the 8px top/bottom padding so the grid sits
+ * flush at the left edge and starts directly below the terminal tabs.
+ */
+.monaco-workbench .part.panel .pane-body.integrated-terminal .xterm {
+	padding: 0 !important;
+}
+
+.monaco-workbench .part.panel .pane-body.integrated-terminal .xterm .xterm-scrollable-element {
+	margin-left: 0 !important;
+	padding-left: 0 !important;
+}
+
+.monaco-workbench .part.panel .pane-body.integrated-terminal .xterm .xterm-helpers {
+	top: 0 !important;
+}
