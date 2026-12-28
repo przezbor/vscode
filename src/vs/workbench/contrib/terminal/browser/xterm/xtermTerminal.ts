@@ -1051,10 +1051,10 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 		}
 	}
 
-	@debounce(100)
 	private async _refreshImageAddon(): Promise<void> {
 		// The image addon renders its images into canvas layers on the screen element and works with
-		// both the WebGL renderer and the DOM renderer.
+		// both the WebGL renderer and the DOM renderer. Load it right away instead of debouncing so
+		// early Sixel/Kitty output is not emitted before the protocol handlers are registered.
 		if (this._terminalConfigurationService.config.enableImages) {
 			if (!this._imageAddon) {
 				const AddonCtor = await this._xtermAddonLoader.importAddon('image');
@@ -1062,7 +1062,8 @@ export class XtermTerminal extends Disposable implements IXtermTerminal, IDetach
 				if (this._store.isDisposed || this._imageAddon || !this._terminalConfigurationService.config.enableImages) {
 					return;
 				}
-				this._imageAddon = new AddonCtor();
+				// iTerm2 inline images (OSC 1337) are intentionally disabled; OSC 1337 belongs to shell integration.
+				this._imageAddon = new AddonCtor({ iipSupport: false, sixelSupport: true, kittySupport: true });
 				this.raw.loadAddon(this._imageAddon);
 				type TerminalImageAddonActivatedClassification = {
 					owner: 'anthonykim1';

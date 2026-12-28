@@ -550,6 +550,26 @@ suite('XtermTerminal', () => {
 				{ gpuAccelerated: false, imageAddonLoaded: true }
 			);
 		});
+
+		test('leaves OSC 1337 to shell integration when the image addon is loaded', async () => {
+			await setTerminalConfiguration({ enableImages: true, gpuAcceleration: 'off' });
+			const osc1337Payloads: string[] = [];
+			store.add(xterm.raw.parser.registerOscHandler(1337, data => {
+				osc1337Payloads.push(data);
+				return true;
+			}));
+			const container = document.createElement('div');
+			document.body.appendChild(container);
+			store.add(toDisposable(() => container.remove()));
+			xterm.attachToElement(container);
+			await timeout(300);
+			await write('\x1b]1337;CurrentDir=/tmp\x07');
+
+			deepStrictEqual(
+				{ imageAddonLoaded: xterm.isImageAddonLoaded, osc1337Payloads },
+				{ imageAddonLoaded: true, osc1337Payloads: ['CurrentDir=/tmp'] }
+			);
+		});
 	});
 
 	test('detached terminals do not register decoration shutdown listeners', () => {

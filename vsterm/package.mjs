@@ -123,6 +123,11 @@ const xtermBuild = spawnSync(process.execPath, [path.join(repoRoot, 'vsterm', 'x
 if (xtermBuild.status !== 0) {
 	fail(`vsterm/xterm/build.mjs failed with exit code ${xtermBuild.status}`);
 }
+log('Building patched @xterm/addon-image...');
+const imageAddonBuild = spawnSync(process.execPath, [path.join(repoRoot, 'vsterm', 'addon-image', 'build.mjs'), '--no-install'], { cwd: repoRoot, stdio: 'inherit' });
+if (imageAddonBuild.status !== 0) {
+	fail(`vsterm/addon-image/build.mjs failed with exit code ${imageAddonBuild.status}`);
+}
 
 // ---------------------------------------------------------------------------------------------
 // 1. Clean output folder
@@ -240,6 +245,22 @@ writeJson(path.join(xtermDest, 'package.json'), {
 	name: '@xterm/xterm',
 	version: '6.1.0-beta.337',
 	main: 'lib/xterm.js',
+	license: 'MIT'
+});
+
+// 3c-3. Fork-patched addon-image (Sixel + Kitty, no iTerm2 IIP). xtermAddonImporter.ts loads it
+// from resources/app/node_modules instead of node_modules.asar.
+const patchedImageAddon = path.join(repoRoot, 'vsterm', 'addon-image', 'dist', 'addon-image.js');
+if (!fs.existsSync(patchedImageAddon)) {
+	fail('vsterm/addon-image/dist/addon-image.js missing. Run "node vsterm/addon-image/build.mjs" first.');
+}
+log('Copying patched @xterm/addon-image...');
+const imageAddonDest = path.join(appDir, 'node_modules', '@xterm', 'addon-image');
+copyFile(patchedImageAddon, path.join(imageAddonDest, 'lib', 'addon-image.js'));
+writeJson(path.join(imageAddonDest, 'package.json'), {
+	name: '@xterm/addon-image',
+	version: '0.10.0-beta.332',
+	main: 'lib/addon-image.js',
 	license: 'MIT'
 });
 

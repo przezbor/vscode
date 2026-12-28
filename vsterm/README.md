@@ -6,7 +6,7 @@ Terminal-Implementierung von VS Code: xterm.js, node-pty, Terminal-Tabs, Splits,
 Shell-Integration, terminal-suggest und das Einstellungssystem. Gegenüber VS Code sind nur wenige
 Stellen angepasst (scharfe Schrift über den DOM-Renderer, Vektor-Zeichen für Block- und
 Rahmenzeichen, Bild-Addon auch ohne WebGL); siehe [Schriftbild](#schriftbild) und
-[Bilder](#bilder-sixel-iterm-kitty).
+[Bilder](#bilder-sixel-kitty).
 
 Die App ist ausschließlich ein Terminal: Editor, Sidebar, Activity Bar, Secondary Side Bar,
 Status Bar und Menüleiste sind dauerhaft ausgeblendet; das Terminal-Panel füllt das gesamte
@@ -31,6 +31,11 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
   Powerline-Zeichen als zellfüllende Vektor-Masken (wie die Custom-Glyphs des WebGL-Renderers).
   `build.mjs` baut das gepatchte `xterm.js` aus dem xterm-Quellpaket in `node_modules` plus den
   Dateien unter `vsterm/xterm/src/`.
+- `vsterm/addon-image/` – Fork-Patch für `@xterm/addon-image`: nur Sixel und Kitty (iTerm2-IIP
+  entfernt, damit OSC 1337 für die Shell-Integration frei bleibt) sowie Optimierungen für
+  Sixel-Dekodierung und Kitty-Bilder. `build.mjs` extrahiert die Upstream-Quellen aus der
+  Source Map im Paket, legt die Dateien unter `vsterm/addon-image/src/` darüber und baut daraus
+  `@xterm/addon-image`.
 - `vsterm/` – Build-, Paket- und Testskripte (nicht Teil der App-Logik).
 
 ## Voraussetzungen
@@ -46,6 +51,7 @@ Fenster. Wird das letzte Terminal geschlossen, beendet sich die App.
 pnpm install --ignore-scripts --frozen-lockfile   # nur falls node_modules fehlt
 node vsterm/sync-native.mjs                        # native Module aus installiertem VS Code
 node vsterm/xterm/build.mjs                        # gepatchtes xterm.js bauen/installieren
+node vsterm/addon-image/build.mjs                  # gepatchtes addon-image bauen/installieren
 node build/next/build-fast.ts --client-only        # Dev-Build nach out/
 .\vsterm\run-dev.ps1 -ExtraArgs '--remote-debugging-port=9222'
 .\vsterm\stop-dev.ps1
@@ -55,7 +61,7 @@ node build/next/build-fast.ts --client-only        # Dev-Build nach out/
 
 ```powershell
 node build/next/index.ts bundle --minify --nls     # Produktions-Bundle nach out-vscode/
-node vsterm/package.mjs                            # baut xterm.js und erzeugt ..\dist\Terminal\
+node vsterm/package.mjs                            # baut xterm.js + addon-image, erzeugt ..\dist\Terminal\
 ..\dist\Terminal\Terminal.exe
 ```
 
@@ -64,9 +70,11 @@ das nicht benötigte Sessions-Fenster) mit der Electron-Laufzeit aus `.build/ele
 vorgebauten Node-Modulen und den benötigten Built-in-Extensions (`terminal-suggest`,
 `theme-defaults`, `theme-modern-icons`, `theme-seti`) zu einem klassischen VS-Code-Layout
 ohne Installer. `Terminal.exe` wird per `rcedit` gebrandet. Vorher baut es das gepatchte
-`xterm.js` über `vsterm/xterm/build.mjs` und kopiert es entpackt nach
-`resources/app/node_modules/@xterm/xterm/lib/xterm.js`; `terminalInstance.ts` lädt es direkt von
-dort (statt aus `node_modules.asar`).
+`xterm.js` über `vsterm/xterm/build.mjs` und das gepatchte `addon-image` über
+`vsterm/addon-image/build.mjs` und kopiert beide entpackt nach
+`resources/app/node_modules/@xterm/xterm/lib/xterm.js` bzw.
+`resources/app/node_modules/@xterm/addon-image/lib/addon-image.js`; `terminalInstance.ts`
+und `xtermAddonImporter.ts` laden sie direkt von dort (statt aus `node_modules.asar`).
 
 ## Testen
 
@@ -128,12 +136,36 @@ quantisiert und sonst gleiche Spalten von Zeile zu Zeile wandern. Der Kachelursp
 das Runden auf Geräte-Pixel um weniger als ein Pixel von der exakten fraktionalen Zellposition
 abweichen; Linienstärke und Ausrichtung über alle Zeilen und Spalten bleiben dabei konstant.
 
-## Bilder (Sixel, iTerm, Kitty)
+## Bilder (Sixel, Kitty)
 
-Sixel-, iTerm-Inline- und Kitty-Grafiken sind standardmäßig aktiv
+Sixel- und Kitty-Grafiken sind standardmäßig aktiv
 (`terminal.integrated.enableImages: true` und `terminal.integrated.windowsUseConptyDll: true`).
+iTerm2-Inline-Bilder (OSC 1337) werden bewusst nicht unterstützt: OSC 1337 gehört der
+Shell-Integration (`SetMark`, `CurrentDir`), ein IIP-Handler würde diese Sequenzen abfangen.
 Das xterm.js-Bild-Addon zeichnet die Bilder in Canvas-Ebenen über dem Terminal und funktioniert
 mit dem DOM-Renderer (Standard) genauso wie mit dem WebGL-Renderer; der Text behält dabei
 ClearType. Unter Windows reicht die mitgelieferte `conpty.dll` die Grafik-Sequenzen durch,
 während die Inbox-ConPTY-Version sie entfernt. `terminal.integrated.enableImages` lässt sich zur
 Laufzeit umschalten, das Bild-Addon wird dann geladen bzw. entladen.
+
+Das gepatchte Bild-Addon (`vsterm/addon-image/`) ist auf Sixel und Kitty zugeschnitten:
+
+- **Sixel:** Der WASM-Decoder wird erst beim ersten Sixel-Bild geladen und kompiliert; bis er
+  bereit ist, werden die Daten der laufenden Sequenz gepuffert, statt das Bild zu verlieren.
+  Das Zurückhalten des Parsers sorgt dafür, dass die Ausgabe in der richtigen Reihenfolge
+  bleibt. Unvollständige oder nach einem Reset/Dispose veraltete Sequenzen werden verworfen.
+- **Kitty:** Unkomprimierte PNG-Nutzlasten werden als `Blob` mit `image/png` gespeichert und
+  direkt per `createImageBitmap(blob)` dekodiert (ohne Zwischenkopie über `ArrayBuffer` und
+  zweiten Blob). Platzierungen werden unabhängig von den Buffer-Zellen in einer eigenen
+  Platzierungsliste mit Marker-Anker geführt (inklusive Cursor-, Alt-Buffer- und
+  Lösch-Semantik). Text- und Leerzeichen-Redraws überdecken Kitty-Bilder daher nicht, und
+  gelöschte Bilddaten hinterlassen keine Platzhalter-Kacheln. Negative z-Werte landen auf der
+  unteren Bild-Ebene; unter dem DOM-Renderer liegt sie hinter dem Text, unter dem
+  WebGL-Renderer wird sie über dessen Canvas angehoben. Die Pixelgrenze wird bei Rohdaten vor
+  der Dekodierung geprüft.
+- **Speicher:** Die gespeicherten Kitty-Nutzlasten sind byte-basiert begrenzt (abgeleitet von
+  `storageLimit`, mindestens 64 MB, höchstens 512 MB). Nicht angezeigte Bilder werden bei
+  Überschreitung von Anzahl oder Budget verdrängt; die zuletzt hinzugefügte Bild-ID bleibt
+  erhalten.
+- **Laden:** Das Addon wird beim Öffnen des Terminals sofort statt verzögert geladen, damit
+  frühe Sixel-/Kitty-Ausgaben die Protokoll-Handler bereits vorfinden.
